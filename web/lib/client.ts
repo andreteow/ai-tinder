@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { isSeeking, type Seeking } from "./pronouns";
 import type { PublicCharacter } from "./types";
 
 export interface LocalUser {
   id: string;
   firstName: string;
+  /** Who she wants to meet. Browser only (no schema change). Missing for older users and on a restored device. */
+  seeking?: Seeking;
 }
 
 const KEY = "towr.user";
@@ -16,7 +19,8 @@ export function getLocalUser(): LocalUser | null {
   if (typeof window === "undefined") return null;
   try {
     const u = JSON.parse(localStorage.getItem(KEY) || "null");
-    return u && typeof u.id === "string" ? u : null;
+    if (!u || typeof u.id !== "string") return null;
+    return { id: u.id, firstName: String(u.firstName ?? ""), ...(isSeeking(u.seeking) ? { seeking: u.seeking } : {}) };
   } catch {
     return null;
   }
@@ -24,6 +28,41 @@ export function getLocalUser(): LocalUser | null {
 
 export function saveLocalUser(u: LocalUser) {
   localStorage.setItem(KEY, JSON.stringify(u));
+}
+
+/** Saves her choice next to her identity and logs preference_set (source: gate | discover | prompt). */
+export function saveSeeking(u: LocalUser, seeking: Seeking, source: "discover" | "prompt"): LocalUser {
+  const next = { ...u, seeking };
+  saveLocalUser(next);
+  if (u.seeking !== seeking) {
+    postJson("/api/preference", { userId: u.id, preference: seeking, previous: u.seeking ?? null, source }).catch(() => undefined);
+  }
+  return next;
+}
+
+/** Small stable string hash (FNV-1a), used to give each user her own fixed Discover order. */
+function hash32(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  // final avalanche so similar ids spread out
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  return h >>> 0;
+}
+
+/**
+ * Her own shuffled order, seeded by her id: the same on every reload and device. Each character's
+ * place depends only on (her id, its id), so adding characters later does not reshuffle the rest.
+ */
+export function orderFor<T extends { id: string }>(userId: string, list: T[]): T[] {
+  return list
+    .map((c) => ({ c, k: hash32(`${userId}:${c.id}`) }))
+    .sort((a, b) => a.k - b.k || a.c.id.localeCompare(b.c.id))
+    .map((x) => x.c);
 }
 
 /**
@@ -57,9 +96,12 @@ export function getSwiped(): Record<string, "left" | "right"> {
 export function setSwiped(id: string, dir: "left" | "right") {
   localStorage.setItem(SWIPED, JSON.stringify({ ...getSwiped(), [id]: dir }));
 }
-/** After restoring her chats on a new device: hide the men she already matched with from Discover. */
+/** After restoring her chats on a new device: hide the characters she already matched with from Discover. */
 export function setSwipedAll(rightIds: string[]) {
   localStorage.setItem(SWIPED, JSON.stringify(Object.fromEntries(rightIds.map((id) => [id, "right"]))));
+}
+export function countPassed(ids?: Set<string>): number {
+  return Object.entries(getSwiped()).filter(([k, v]) => v === "left" && (!ids || ids.has(k))).length;
 }
 export function clearPassed() {
   const s = getSwiped();
@@ -127,4 +169,49 @@ export function relativeTime(iso: string): string {
   const d = Math.round(h / 24);
   if (d < 7) return `${d}d`;
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/*
+ * Photo views, logged sparingly: at most one photos_viewed event per character per browser
+ * session, with the highest photo number she reached. Only when she went past the first photo
+ * (the swipe event already covers "saw the first photo"). Sent when the card or profile closes,
+ * or when the page is hidden.
+ */
+const PV = "towr.photoViews";
+type PhotoViews = Record<string, { highest: number; total: number; where: string[]; sent?: boolean }>;
+const readPV = (): PhotoViews => {
+  try {
+    return JSON.parse(sessionStorage.getItem(PV) || "{}");
+  } catch {
+    return {};
+  }
+};
+const writePV = (v: PhotoViews) => sessionStorage.setItem(PV, JSON.stringify(v));
+
+/** index is 0-based; total is how many photos she could see. */
+export function notePhotoView(characterId: string, index: number, total: number, where: "card" | "profile") {
+  if (typeof window === "undefined") return;
+  const all = readPV();
+  const cur = all[characterId] ?? { highest: 0, total, where: [] };
+  if (cur.sent) return;
+  cur.highest = Math.max(cur.highest, index + 1);
+  cur.total = Math.max(cur.total, total);
+  if (!cur.where.includes(where)) cur.where.push(where);
+  all[characterId] = cur;
+  writePV(all);
+}
+
+export function flushPhotoViews(userId: string, onlyId?: string) {
+  if (typeof window === "undefined") return;
+  const all = readPV();
+  let changed = false;
+  for (const [characterId, v] of Object.entries(all)) {
+    if (v.sent || v.highest < 2 || (onlyId && onlyId !== characterId)) continue;
+    v.sent = true;
+    changed = true;
+    const body = JSON.stringify({ userId, characterId, highest: v.highest, total: v.total, where: v.where });
+    const ok = typeof navigator.sendBeacon === "function" && navigator.sendBeacon("/api/photos", new Blob([body], { type: "application/json" }));
+    if (!ok) fetch("/api/photos", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => undefined);
+  }
+  if (changed) writePV(all);
 }
