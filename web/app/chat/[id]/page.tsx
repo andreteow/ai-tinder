@@ -5,8 +5,10 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DemoBadge } from "@/components/Chrome";
 import { BackIcon, BookmarkIcon, SendIcon } from "@/components/Icons";
+import { ProfileSheet, usePhotoViewFlush } from "@/components/Gallery";
 import { Portrait } from "@/components/Portrait";
 import { KEEP_NUDGE, postJson, timeZone, useUser } from "@/lib/client";
+import { pronouns } from "@/lib/pronouns";
 import type { Message, PublicCharacter } from "@/lib/types";
 
 type Bubble = Pick<Message, "id" | "sender" | "content" | "createdAt">;
@@ -25,8 +27,11 @@ export default function Chat() {
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   const [nudge, setNudge] = useState(false);
+  const [profile, setProfile] = useState(false);
   const opened = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const p = pronouns(c?.gender);
+  usePhotoViewFlush(user?.id);
 
   const runStream = useCallback(
     async (body: Record<string, unknown>, delayMs: number) => {
@@ -124,11 +129,13 @@ export default function Chat() {
         </Link>
         {c ? (
           <>
-            <Portrait id={c.id} name={c.name} photo={c.photo} className="avatar sm" initialsSize={18} />
-            <div className="chat-head-text">
-              <span className="name">{c.name}</span>
-              <span className="ai-label">AI character</span>
-            </div>
+            <button className="chat-head-who" onClick={() => setProfile(true)} aria-label={`See ${c.name}'s profile and photos`}>
+              <Portrait id={c.id} name={c.name} photo={c.photo} className="avatar sm" initialsSize={18} />
+              <span className="chat-head-text">
+                <span className="name">{c.name}</span>
+                <span className="ai-label">AI character</span>
+              </span>
+            </button>
             <Link href={`/chat/${id}/memory`} className="memory-link" aria-label={`What ${c.name} remembers about you`}>
               <BookmarkIcon size={18} />
               <span>Memory</span>
@@ -143,8 +150,8 @@ export default function Chat() {
       <div className="thread" aria-live="polite">
         {c && (
           <p className="thread-note">
-            You matched with {c.name}. He&apos;s an AI character, a work of fiction, and he remembers what you tell him. You can see and delete
-            what he remembers any time.
+            You matched with {c.name}. {p.He}&apos;s an AI character, a work of fiction, and {p.he} remembers what you tell {p.him}. You can
+            see and delete what {p.he} remembers any time.
           </p>
         )}
         {messages.map((m) => (
@@ -153,7 +160,7 @@ export default function Chat() {
           </div>
         ))}
         {typing && streaming === null && (
-          <div className="bubble him typing" aria-label={`${c?.name ?? "He"} is typing`}>
+          <div className="bubble him typing" aria-label={`${c?.name ?? p.He} is typing`}>
             <span className="dots">
               <i />
               <i />
@@ -166,7 +173,7 @@ export default function Chat() {
         {nudge && !typing && (
           <div className="keep-nudge" role="note">
             <p>
-              <strong>Want to keep this?</strong> Get a private link so you can come back to {c?.name ?? "him"} on any device, even if you
+              <strong>Want to keep this?</strong> Get a private link so you can come back to {c?.name ?? p.him} on any device, even if you
               clear your browser.
             </p>
             <div className="row">
@@ -195,6 +202,7 @@ export default function Chat() {
           <SendIcon size={20} />
         </button>
       </form>
+      {profile && c && <ProfileSheet c={c} onClose={() => setProfile(false)} />}
     </main>
   );
 }

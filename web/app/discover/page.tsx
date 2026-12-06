@@ -251,9 +251,9 @@ function Card({
   // Lazy: only the photo on screen is in the page; the next one is fetched in the background.
   useEffect(() => {
     if (behind) return;
-    preload(visible[i + 1]);
+    preload(visible[i + 1], fail);
     if (i > 0) notePhotoView(c.id, i, visible.length, "card");
-  }, [behind, c.id, i, visible]);
+  }, [behind, c.id, i, visible, fail]);
 
   function down(e: React.PointerEvent) {
     if (behind) return;

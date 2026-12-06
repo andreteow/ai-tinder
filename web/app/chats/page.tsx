@@ -6,6 +6,7 @@ import { BottomNav, TopBar } from "@/components/Chrome";
 import { KeyIcon } from "@/components/Icons";
 import { Portrait } from "@/components/Portrait";
 import { relativeTime, useUser } from "@/lib/client";
+import { pronouns } from "@/lib/pronouns";
 import type { Message, PublicCharacter } from "@/lib/types";
 
 interface Row {
@@ -34,7 +35,7 @@ export default function Chats() {
       {rows === null && <p className="muted pad">Loading…</p>}
       {rows && rows.length === 0 && (
         <div className="empty">
-          <p>No one yet. Swipe right on someone who catches your eye. He&apos;ll text first.</p>
+          <p>No one yet. Swipe right on someone who catches your eye. They&apos;ll text first.</p>
           <Link className="btn primary" href="/discover">
             Discover
           </Link>
@@ -62,7 +63,7 @@ export default function Chats() {
                 <p className={`preview ${r.lastMessage?.sender === "character" ? "his" : ""}`}>
                   {r.lastMessage
                     ? `${r.lastMessage.sender === "user" ? "You: " : ""}${r.lastMessage.content}`
-                    : "New match. He's about to text you."}
+                    : `New match. ${pronouns(r.character.gender).He}'s about to text you.`}
                 </p>
               </div>
             </Link>

@@ -24,11 +24,12 @@ export function usePhotos(photos: string[]) {
   return { visible, fail };
 }
 
-/** Warm the browser cache for a photo without showing it. */
-export function preload(src: string | undefined) {
+/** Warm the browser cache for a photo without showing it. If it fails, the gallery can skip it before she gets there. */
+export function preload(src: string | undefined, onFail?: (src: string) => void) {
   if (!src || typeof window === "undefined") return;
   const img = new Image();
   img.decoding = "async";
+  if (onFail) img.onerror = () => onFail(src);
   img.src = src;
 }
 

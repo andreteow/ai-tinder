@@ -6,7 +6,7 @@ import { Portrait, placeholderStyle } from "@/components/Portrait";
 import { getCharacters, useUser } from "@/lib/client";
 import type { PublicCharacter } from "@/lib/types";
 
-/** Screen 3: the match moment, then straight into chat where he texts first. */
+/** Screen 3: the match moment, then straight into chat where they text first. */
 export default function MatchMoment() {
   const { id } = useParams<{ id: string }>();
   const user = useUser();
@@ -38,7 +38,7 @@ export default function MatchMoment() {
         <div className="match-avatar you" style={placeholderStyle(user.id)}>
           <span>{user.firstName.slice(0, 1)}</span>
         </div>
-        <div className="match-avatar him">
+        <div className="match-avatar them">
           <Portrait id={c.id} name={c.name} photo={c.photo} initialsSize={44} />
         </div>
       </div>

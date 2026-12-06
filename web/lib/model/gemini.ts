@@ -3,6 +3,7 @@ import { MODELS } from "../config";
 import { buildSystemPrompt, type ReplyContext } from "../prompt";
 import { formatDay, formatNow } from "../time";
 import type { FactCategory, FactOp } from "../types";
+import { pronouns } from "../pronouns";
 import type { ExtractInput, ModelProvider, SummaryInput } from "./types";
 
 const CATEGORIES: FactCategory[] = ["identity", "work", "people", "plans", "worries", "preferences", "about_him", "other"];
@@ -92,31 +93,32 @@ export class GeminiProvider implements ModelProvider {
   }
 
   async extractFacts(input: ExtractInput): Promise<FactOp[]> {
+    const p = pronouns(input.character.gender);
     const existing = input.existing.length
       ? input.existing.map((f) => `- id=${f.id} [${f.category}] ${f.text} (learned ${formatDay(f.learnedAt, input.timeZone)})`).join("\n")
       : "(none yet)";
     const forgotten = input.forgotten.length
       ? `
-Things she deleted from his memory (he must not know these any more):
+Things she deleted from ${p.his} memory (${p.he} must not know these any more):
 ${input.forgotten.map((f) => `- id=${f.id} ${f.text} (deleted ${formatDay(f.forgottenAt, input.timeZone)})`).join("\n")}
-- Never add or update a fact that restores any of these (or details from them), even if his previous message mentions them, unless HER new message itself clearly tells him that thing again.
-- If her new message does tell him one of them again, add the fact as usual and ALSO return {"op":"unforget","id":<that forgotten id>,"category":"other","text":""}.
+- Never add or update a fact that restores any of these (or details from them), even if ${p.his} previous message mentions them, unless HER new message itself clearly tells ${p.him} that thing again.
+- If her new message does tell ${p.him} one of them again, add the fact as usual and ALSO return {"op":"unforget","id":<that forgotten id>,"category":"other","text":""}.
 `
       : "";
-    const prompt = `You maintain the memory of ${input.character.name}, a fictional character chatting with a woman named ${input.userFirstName} in a romance app.
+    const prompt = `You maintain the memory of ${input.character.name}, a fictional ${p.noun} (${p.he}/${p.him}) chatting with a woman named ${input.userFirstName} (she/her) in a romance app.
 Today is ${formatNow(input.now, input.timeZone)}.
 
 Existing facts about her:
 ${existing}
 
-${input.previousCharacterMessage ? `His previous message: "${input.previousCharacterMessage}"\n` : ""}Her new message: "${input.userMessage}"
+${input.previousCharacterMessage ? `${p.His} previous message: "${input.previousCharacterMessage}"\n` : ""}Her new message: "${input.userMessage}"
 
-Decide what durable facts about HER this new message adds, changes, or invalidates. Durable facts: her name, job, where she lives, people in her life (with names and relationship), worries, plans with dates or times, preferences, and things she said about him.
+Decide what durable facts about HER this new message adds, changes, or invalidates. Durable facts: her name, job, where she lives, people in her life (with names and relationship), worries, plans with dates or times, preferences, and things she said about ${p.him} (category "about_him", whatever ${p.his} gender).
 Rules:
 - Write each fact as one short plain sentence in second person ("You have a job interview on Thursday", "Your sister Leah lives in Denver"). She will read these.
 - Keep the day she said, and add the date in brackets when useful (e.g. "on Thursday (Dec 10)").
-- Use "update" with the existing id when she corrects or changes something (new job, new date, the interview went well). Use "delete" with the id when a fact is no longer true or she asks him to forget it. Use "add" (id = "") only for genuinely new information.
-- Ignore small talk, flirting, questions to him, and anything that is not about her. Never store anything sexual or explicit.
+- Use "update" with the existing id when she corrects or changes something (new job, new date, the interview went well). Use "delete" with the id when a fact is no longer true or she asks ${p.him} to forget it. Use "add" (id = "") only for genuinely new information.
+- Ignore small talk, flirting, questions to ${p.him}, and anything that is not about her. Never store anything sexual or explicit.
 - If nothing durable changed, return an empty operations list.
 ${forgotten}`;
 
@@ -154,25 +156,26 @@ ${forgotten}`;
   }
 
   async summarize(input: SummaryInput): Promise<string> {
+    const p = pronouns(input.character.gender);
     const transcript = input.recent
       .map((m) => `${m.sender === "user" ? input.userFirstName : input.character.name}: ${m.content}`)
       .join("\n");
     const forget = input.forget?.length
-      ? `\nShe asked him to forget these. They may still appear in the conversation below; leave them and anything that depends on them out of the notes completely:\n${input.forget.map((f) => `- ${f}`).join("\n")}\n`
+      ? `\nShe asked ${p.him} to forget these. They may still appear in the conversation below; leave them and anything that depends on them out of the notes completely:\n${input.forget.map((f) => `- ${f}`).join("\n")}\n`
       : "";
-    const prompt = `You keep the private relationship notes of ${input.character.name}, a fictional character in a romance app, about ${input.userFirstName}.
+    const prompt = `You keep the private relationship notes of ${input.character.name}, a fictional ${p.noun} (${p.he}/${p.him}) in a romance app, about ${input.userFirstName}, a woman (she/her).
 Today is ${formatNow(input.now, input.timeZone)}.
 
 Previous notes:
 ${input.previousSummary || "(none yet)"}
 
-Facts he knows:
+Facts ${p.he} knows:
 ${input.facts.map((f) => `- ${f.text}`).join("\n") || "(none)"}
 ${forget}
 Recent conversation:
 ${transcript}
 
-Rewrite the notes in under 120 words: where the two of them stand emotionally, running jokes, pet names, and unresolved threads he should follow up on (with dates). Plain prose, no headings. Nothing explicit.`;
+Rewrite the notes in under 120 words: where the two of them stand emotionally, running jokes, pet names, and unresolved threads ${p.he} should follow up on (with dates). Plain prose, no headings. Nothing explicit.`;
     try {
       const res = await this.ai.models.generateContent({
         model: MODELS.summary,

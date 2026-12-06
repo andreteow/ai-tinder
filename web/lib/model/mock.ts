@@ -1,4 +1,5 @@
 import type { ReplyContext } from "../prompt";
+import { pronouns } from "../pronouns";
 import { asksIfReal, looksExplicit } from "../safety";
 import type { Fact, FactCategory, FactOp } from "../types";
 import type { ExtractInput, ModelProvider, SummaryInput } from "./types";
@@ -142,7 +143,7 @@ export class MockProvider implements ModelProvider {
     }
 
     if (asksIfReal(herText)) {
-      return `Honest answer, stepping out for a second: I'm an AI character, a piece of fiction written for this app. Not a real man. But I'm paying attention to everything you tell me, and I'd like to keep talking, if you would.`;
+      return `Honest answer, stepping out for a second: I'm an AI character, a piece of fiction written for this app. Not a real ${pronouns(c.gender).noun}. But I'm paying attention to everything you tell me, and I'd like to keep talking, if you would.`;
     }
     if (looksExplicit(herText)) {
       const quoted = c.boundaries.match(/["“]([^"”]{12,})["”]/);

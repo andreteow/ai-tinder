@@ -7,6 +7,7 @@ import { DemoBadge } from "@/components/Chrome";
 import { BackIcon, TrashIcon } from "@/components/Icons";
 import { Portrait } from "@/components/Portrait";
 import { getCharacters, postJson, useUser } from "@/lib/client";
+import { pronouns } from "@/lib/pronouns";
 import type { Fact, FactCategory, PublicCharacter } from "@/lib/types";
 
 const LABELS: Record<FactCategory, string> = {
@@ -16,12 +17,12 @@ const LABELS: Record<FactCategory, string> = {
   plans: "Plans and dates",
   worries: "On your mind",
   preferences: "Things you love (and don't)",
-  about_him: "What you've said about him",
+  about_him: "What you've said about him", // replaced per character below
   other: "Other things",
 };
 const ORDER: FactCategory[] = ["identity", "work", "people", "plans", "worries", "preferences", "about_him", "other"];
 
-/** Screen 6: "What he remembers about you". Facts in plain words, each deletable. */
+/** Screen 6: "What he/she remembers about you". Facts in plain words, each deletable. */
 export default function Memory() {
   const { id } = useParams<{ id: string }>();
   const user = useUser();
@@ -58,7 +59,9 @@ export default function Memory() {
     }
   }
 
-  const name = c?.name ?? "He";
+  const p = pronouns(c?.gender);
+  const name = c?.name ?? p.He;
+  const label = (cat: FactCategory) => (cat === "about_him" ? `What you've said about ${p.him}` : LABELS[cat]);
   const groups = ORDER.map((cat) => ({ cat, items: (facts ?? []).filter((f) => f.category === cat) })).filter((g) => g.items.length);
 
   return (
@@ -77,21 +80,22 @@ export default function Memory() {
         {c && <Portrait id={c.id} name={c.name} photo={c.photo} className="avatar lg" initialsSize={34} />}
         <h1 className="display small">What {name} remembers about you</h1>
         <p className="muted">
-          He picked these up from your chats and may bring them up later. Delete anything you&apos;d rather he forgot. It&apos;s gone for good.
+          {p.He} picked these up from your chats and may bring them up later. Delete anything you&apos;d rather {p.he} forgot. It&apos;s gone for
+          good.
         </p>
       </section>
 
       {facts === null && <p className="muted pad">Loading…</p>}
       {facts && facts.length === 0 && !error && (
         <div className="empty">
-          <p>Nothing yet. Tell {name} about your day, your plans, the people you love. He&apos;ll remember.</p>
+          <p>Nothing yet. Tell {name} about your day, your plans, the people you love. {p.He}&apos;ll remember.</p>
         </div>
       )}
       {error && <p className="error center">{error}</p>}
 
       {groups.map((g) => (
         <section key={g.cat} className="fact-group">
-          <h2>{LABELS[g.cat]}</h2>
+          <h2>{label(g.cat)}</h2>
           <ul>
             {g.items.map((f) => (
               <li key={f.id} className={`fact ${removing === f.id ? "removing" : ""}`}>
