@@ -33,7 +33,7 @@ Copy `.env.example` to `.env.local` and fill in the values. Restart `npm run dev
 
 Both Supabase values must be set to use the database. Before first use, open the Supabase SQL editor,
 paste the contents of `supabase/schema.sql`, and run it once. It creates the tables
-`users`, `matches`, `messages`, `facts`, `summaries` and `events`.
+`users`, `matches`, `messages`, `facts`, `forgotten`, `summaries` and `events`.
 
 ## Deploying to Vercel
 
