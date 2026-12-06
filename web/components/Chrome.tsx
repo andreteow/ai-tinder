@@ -25,11 +25,14 @@ export function DemoBadge({ strip = false }: { strip?: boolean }) {
   );
 }
 
-export function TopBar({ title }: { title?: string }) {
+export function TopBar({ title, action }: { title?: string; action?: React.ReactNode }) {
   return (
     <header className="topbar">
       <span className="wordmark">{title ?? "the one who remembers"}</span>
-      <DemoBadge />
+      <span className="topbar-right">
+        <DemoBadge />
+        {action}
+      </span>
     </header>
   );
 }

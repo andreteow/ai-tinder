@@ -103,9 +103,10 @@ export function setSwipedAll(rightIds: string[]) {
 export function countPassed(ids?: Set<string>): number {
   return Object.entries(getSwiped()).filter(([k, v]) => v === "left" && (!ids || ids.has(k))).length;
 }
-export function clearPassed() {
+/** Lets her see the ones she passed on again (only those in `ids`, when given). */
+export function clearPassed(ids?: Set<string>) {
   const s = getSwiped();
-  for (const k of Object.keys(s)) if (s[k] === "left") delete s[k];
+  for (const k of Object.keys(s)) if (s[k] === "left" && (!ids || ids.has(k))) delete s[k];
   localStorage.setItem(SWIPED, JSON.stringify(s));
 }
 

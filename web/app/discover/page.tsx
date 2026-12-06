@@ -1,40 +1,87 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BottomNav, TopBar } from "@/components/Chrome";
+import { PHOTO_H, PHOTO_W, ProfileSheet, Segments, photosOf, preload, usePhotoViewFlush, usePhotos } from "@/components/Gallery";
 import { CloseIcon, HeartIcon, InfoIcon } from "@/components/Icons";
 import { Portrait } from "@/components/Portrait";
-import { clearPassed, getCharacters, getSwiped, postJson, setSwiped, useUser, whenSessionReady } from "@/lib/client";
+import { SEEKING_QUESTION, SeekingChoice, seekingShort } from "@/components/Seeking";
+import {
+  clearPassed,
+  countPassed,
+  flushPhotoViews,
+  getCharacters,
+  getSwiped,
+  notePhotoView,
+  orderFor,
+  postJson,
+  saveSeeking,
+  setSwiped,
+  useUser,
+  whenSessionReady,
+  type LocalUser,
+} from "@/lib/client";
+import { matchesSeeking, type Seeking } from "@/lib/pronouns";
 import type { PublicCharacter } from "@/lib/types";
 
 const THRESHOLD = 110;
 
-/** Screen 2: Discover. Swipe cards (drag with touch or mouse, or use the buttons). */
+/**
+ * Screen 2: Discover. Swipe cards (drag with touch or mouse, or use the buttons). Tap the left or
+ * right half of the photo to step through photos; tap the name area for the full profile.
+ * Shows only the people she said she'd like to meet, in her own stable shuffled order.
+ */
 export default function Discover() {
-  const user = useUser();
+  const initial = useUser();
   const router = useRouter();
+  const [me, setMe] = useState<LocalUser | null>(null);
+  const [all, setAll] = useState<PublicCharacter[] | null>(null);
   const [deck, setDeck] = useState<PublicCharacter[] | null>(null);
   const [profile, setProfile] = useState<PublicCharacter | null>(null);
   const [fly, setFly] = useState<"left" | "right" | null>(null);
+  const [prefOpen, setPrefOpen] = useState(false);
+
+  useEffect(() => {
+    if (initial) setMe(initial);
+  }, [initial]);
+  useEffect(() => {
+    getCharacters().then(setAll);
+  }, []);
+  usePhotoViewFlush(me?.id);
+
+  const seeking = me?.seeking;
+  const inScope = useMemo(
+    () => (all && me && seeking ? orderFor(me.id, all).filter((c) => matchesSeeking(c.gender, seeking)) : null),
+    [all, me, seeking],
+  );
 
   const load = useCallback(() => {
-    getCharacters().then((all) => {
-      const swiped = getSwiped();
-      setDeck(all.filter((c) => !swiped[c.id]));
-    });
-  }, []);
+    if (!inScope) return;
+    const swiped = getSwiped();
+    setDeck(inScope.filter((c) => !swiped[c.id]));
+  }, [inScope]);
   useEffect(() => {
-    if (user) load();
-  }, [user, load]);
+    load();
+  }, [load]);
+
+  const choose = useCallback(
+    (s: Seeking, source: "discover" | "prompt") => {
+      if (!me) return;
+      setMe(saveSeeking(me, s, source));
+      setPrefOpen(false);
+    },
+    [me],
+  );
 
   const decide = useCallback(
     async (c: PublicCharacter, dir: "left" | "right") => {
-      if (!user) return;
+      if (!me) return;
       setFly(dir);
       setSwiped(c.id, dir);
+      flushPhotoViews(me.id, c.id);
       await whenSessionReady();
-      const req = postJson<{ matched: boolean }>("/api/swipe", { userId: user.id, characterId: c.id, direction: dir }).catch(() => ({ matched: dir === "right" }));
+      const req = postJson<{ matched: boolean }>("/api/swipe", { userId: me.id, characterId: c.id, direction: dir }).catch(() => ({ matched: dir === "right" }));
       await new Promise((r) => setTimeout(r, 260));
       if (dir === "right") {
         await req;
@@ -44,44 +91,70 @@ export default function Discover() {
       setFly(null);
       setDeck((d) => (d ? d.filter((x) => x.id !== c.id) : d));
     },
-    [user, router],
+    [me, router],
   );
 
   const top = deck?.[0];
   const next = deck?.[1];
+  // Warm the cache for the card after next too, so a quick pass never shows an empty card.
+  useEffect(() => {
+    const after = deck?.[2];
+    if (after) preload(photosOf(after)[0]);
+  }, [deck]);
+
+  const scopeIds = useMemo(() => new Set((inScope ?? []).map((c) => c.id)), [inScope]);
+  const passed = deck && deck.length === 0 ? countPassed(scopeIds) : 0;
+  const needsPref = !!me && !seeking;
 
   return (
     <main className="screen with-nav">
-      <TopBar />
+      <TopBar
+        action={
+          seeking ? (
+            <button className="pref-pill" onClick={() => setPrefOpen(true)} aria-label={`Showing ${seekingShort(seeking).toLowerCase()}. Change who you'd like to meet`}>
+              {seekingShort(seeking)} <span aria-hidden="true">▾</span>
+            </button>
+          ) : null
+        }
+      />
       <section className="deck">
-        {deck === null && <div className="deck-empty">Loading…</div>}
-        {deck && deck.length === 0 && (
-          <div className="deck-empty">
+        {(deck === null || needsPref) && <div className="deck-empty">{needsPref ? "" : "Loading…"}</div>}
+        {deck && !needsPref && deck.length === 0 && (
+          <div className="deck-empty end-card" data-testid="end-card">
             <h2 className="display small">You&apos;ve met everyone</h2>
-            <p>Your matches are waiting in Chats.</p>
+            <p>
+              {inScope && inScope.length === 0
+                ? "No one here matches that choice yet."
+                : "That's everyone for now. Your matches are waiting in Chats."}
+            </p>
             <div className="row">
               <button className="btn primary" onClick={() => router.push("/chats")}>
                 Go to chats
               </button>
-              <button
-                className="btn ghost"
-                onClick={() => {
-                  clearPassed();
-                  load();
-                }}
-              >
-                See passed again
-              </button>
+              {passed > 0 && (
+                <button
+                  className="btn ghost"
+                  onClick={() => {
+                    clearPassed(scopeIds);
+                    load();
+                  }}
+                >
+                  See the {passed === 1 ? "one" : passed} you passed on
+                </button>
+              )}
             </div>
+            <button className="link-btn" onClick={() => setPrefOpen(true)}>
+              Change who you&apos;d like to meet
+            </button>
           </div>
         )}
-        {next && <Card key={next.id} c={next} behind />}
-        {top && (
+        {!needsPref && next && <Card key={next.id} c={next} behind />}
+        {!needsPref && top && (
           <Card key={top.id} c={top} fly={fly} onDecide={(dir) => decide(top, dir)} onOpen={() => setProfile(top)} />
         )}
       </section>
 
-      {top && (
+      {!needsPref && top && (
         <div className="actions">
           <button className="round pass" aria-label={`Pass on ${top.name}`} onClick={() => decide(top, "left")} disabled={!!fly}>
             <CloseIcon size={26} />
@@ -105,8 +178,49 @@ export default function Discover() {
           }}
         />
       )}
+
+      {(needsPref || prefOpen) && (
+        <PreferenceSheet
+          firstTime={needsPref}
+          value={seeking ?? null}
+          onChoose={(s) => choose(s, needsPref ? "prompt" : "discover")}
+          onClose={needsPref ? undefined : () => setPrefOpen(false)}
+        />
+      )}
       <BottomNav />
     </main>
+  );
+}
+
+/** The small control on Discover, and the one-time question for anyone who has not answered yet. */
+function PreferenceSheet({
+  firstTime,
+  value,
+  onChoose,
+  onClose,
+}: {
+  firstTime: boolean;
+  value: Seeking | null;
+  onChoose: (s: Seeking) => void;
+  onClose?: () => void;
+}) {
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet pref-sheet" role="dialog" aria-label={SEEKING_QUESTION} onClick={(e) => e.stopPropagation()} data-testid="pref-sheet">
+        {onClose && (
+          <button className="round small close" aria-label="Close" onClick={onClose}>
+            <CloseIcon size={18} />
+          </button>
+        )}
+        <h2 className="display small">{SEEKING_QUESTION}</h2>
+        <p className="muted">
+          {firstTime
+            ? "There are new people here now, men and women. Tell us who you'd like to see. You can change this any time from the top of Discover."
+            : "Discover will only show who you pick. Your chats stay as they are."}
+        </p>
+        <SeekingChoice value={value} onChange={onChoose} label="Show me" />
+      </div>
+    </div>
   );
 }
 
@@ -127,6 +241,19 @@ function Card({
   const [dy, setDy] = useState(0);
   const [dragging, setDragging] = useState(false);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const infoRef = useRef<HTMLHeadingElement>(null);
+
+  const { visible, fail } = usePhotos(photosOf(c));
+  const [idx, setIdx] = useState(0);
+  const i = Math.min(idx, Math.max(0, visible.length - 1));
+  const src = visible[i];
+
+  // Lazy: only the photo on screen is in the page; the next one is fetched in the background.
+  useEffect(() => {
+    if (behind) return;
+    preload(visible[i + 1]);
+    if (i > 0) notePhotoView(c.id, i, visible.length, "card");
+  }, [behind, c.id, i, visible]);
 
   function down(e: React.PointerEvent) {
     if (behind) return;
@@ -142,7 +269,7 @@ function Card({
     setDx(x);
     setDy(y);
   }
-  function up() {
+  function up(e: React.PointerEvent, cancelled = false) {
     if (!start.current) return;
     const moved = start.current.moved;
     start.current = null;
@@ -153,7 +280,13 @@ function Card({
     }
     setDx(0);
     setDy(0);
-    if (!moved) onOpen?.();
+    if (moved || cancelled) return;
+    // A tap, not a drag: the name area opens the profile; the left/right half of the photo steps through photos.
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const infoTop = infoRef.current?.getBoundingClientRect().top ?? rect.bottom;
+    if (e.clientY >= infoTop - 12) onOpen?.();
+    else if (e.clientX - rect.left < rect.width / 2) setIdx(Math.max(0, i - 1));
+    else setIdx(Math.min(visible.length - 1, i + 1));
   }
 
   const flyX = fly === "right" ? 600 : fly === "left" ? -600 : null;
@@ -169,12 +302,31 @@ function Card({
       style={behind ? undefined : { transform: `translate(${x}px, ${y}px) rotate(${rot}deg)` }}
       onPointerDown={down}
       onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={up}
+      onPointerUp={(e) => up(e)}
+      onPointerCancel={(e) => up(e, true)}
       aria-label={`${c.name}, ${c.age}. ${c.hook}`}
       data-testid={behind ? undefined : "top-card"}
+      data-photo-index={i}
+      data-photo-count={visible.length}
     >
-      <Portrait id={c.id} name={c.name} photo={c.photo} className="card-photo" initialsSize={120} />
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={src}
+          className="portrait card-photo"
+          src={src}
+          alt={`${c.name}, photo ${i + 1} of ${visible.length}`}
+          width={PHOTO_W}
+          height={PHOTO_H}
+          decoding="async"
+          fetchPriority={behind ? "auto" : "high"}
+          draggable={false}
+          onError={() => fail(src)}
+        />
+      ) : (
+        <Portrait id={c.id} name={c.name} photo="" className="card-photo" initialsSize={120} />
+      )}
+      <Segments count={visible.length} active={i} />
       <div className="stamp yes" style={{ opacity: like }}>
         Yes
       </div>
@@ -182,7 +334,7 @@ function Card({
         Not now
       </div>
       <div className="card-info">
-        <h2>
+        <h2 ref={infoRef}>
           <span className="name">{c.name}</span> <span className="age">{c.age}</span>
         </h2>
         <p className="meta">
@@ -196,39 +348,5 @@ function Card({
         </ul>
       </div>
     </article>
-  );
-}
-
-function ProfileSheet({ c, onClose, onLike }: { c: PublicCharacter; onClose: () => void; onLike: () => void }) {
-  return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-label={`${c.name}'s profile`} onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-photo">
-          <Portrait id={c.id} name={c.name} photo={c.photo} initialsSize={110} />
-          <button className="round small close" aria-label="Close profile" onClick={onClose}>
-            <CloseIcon size={18} />
-          </button>
-        </div>
-        <div className="sheet-body">
-          <h2 className="display small">
-            {c.name}, {c.age}
-          </h2>
-          <p className="meta">
-            {c.occupation} · {c.location}
-          </p>
-          <ul className="tags light">
-            {c.tags.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-            <li className="trope">{c.trope}</li>
-          </ul>
-          <p className="bio">{c.bio}</p>
-          <p className="fineprint">AI character. A work of fiction.</p>
-          <button className="btn primary" onClick={onLike}>
-            <HeartIcon size={18} /> Like {c.name}
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }

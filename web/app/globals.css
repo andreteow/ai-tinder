@@ -1027,3 +1027,178 @@ a {
     transition: none !important;
   }
 }
+
+/* ---------- who she'd like to meet ---------- */
+.seeking {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.seeking legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0;
+  margin-bottom: 8px;
+}
+.seeking-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.seeking-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 12px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font-size: 15px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.seeking-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.seeking-option.on {
+  background: var(--wine);
+  border-color: var(--wine);
+  color: #fff;
+  font-weight: 600;
+}
+.seeking-option:has(input:focus-visible) {
+  box-shadow: 0 0 0 4px rgba(231, 179, 182, 0.45);
+}
+.topbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pref-pill {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--wine-deep);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pref-pill span {
+  font-size: 10px;
+  opacity: 0.7;
+}
+.pref-sheet {
+  position: relative;
+  padding: 26px 22px 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pref-sheet h2 {
+  margin: 0;
+  padding-right: 40px;
+}
+.pref-sheet .muted {
+  margin: 0 0 6px;
+}
+.pref-sheet .close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+.link-btn {
+  border: 0;
+  background: none;
+  color: var(--wine);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  margin-top: 8px;
+}
+
+/* ---------- photo gallery ---------- */
+.segments {
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 2;
+}
+.segments span {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.38);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.18);
+}
+.segments span.on {
+  background: rgba(255, 255, 255, 0.95);
+}
+.sheet-photo {
+  height: auto;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 28px 28px 0 0;
+}
+.sheet-photo > img,
+.sheet-photo > .portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.sheet-gallery-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: 50% 30%;
+  background: var(--blush);
+}
+.sheet .sheet-body + .sheet-gallery-photo,
+.sheet .sheet-gallery-photo + .sheet-gallery-photo {
+  margin-top: 6px;
+}
+.sheet-body:has(+ .sheet-body) {
+  padding-bottom: 0;
+}
+.sheet-foot {
+  padding: 16px 22px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sheet-foot.with-like {
+  position: sticky;
+  bottom: 0;
+  background: linear-gradient(180deg, rgba(255, 250, 246, 0) 0%, var(--paper) 28%);
+  padding-top: 28px;
+}
+.chat-head-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
