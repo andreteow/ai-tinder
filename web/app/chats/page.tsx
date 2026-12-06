@@ -54,7 +54,7 @@ export default function Chats() {
         {rows?.map((r) => (
           <li key={r.character.id}>
             <Link href={`/chat/${r.character.id}`} className="chat-row">
-              <Portrait id={r.character.id} name={r.character.name} photo={r.character.photo} className="avatar md" initialsSize={22} />
+              <Portrait id={r.character.id} name={r.character.name} photo={r.character.photo} className="avatar md" initialsSize={22} small />
               <div className="chat-row-text">
                 <div className="chat-row-top">
                   <span className="name">{r.character.name}</span>

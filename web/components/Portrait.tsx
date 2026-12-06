@@ -18,21 +18,32 @@ export function placeholderStyle(id: string): React.CSSProperties {
   };
 }
 
+/** The 240x240 avatar made by `npm run thumbs` from the main photo (scripts/make-thumbs.mjs). */
+export const thumbOf = (id: string) => `/characters/${id}/thumb.jpg`;
+
+/**
+ * A character's picture. `small` (avatars in chats, chat header, memory, match) loads the square
+ * thumbnail, falling back to the full photo if it fails; if that fails too, the gradient with the initial.
+ */
 export function Portrait({
   id,
   name,
   photo,
   className,
   initialsSize = 64,
+  small,
 }: {
   id: string;
   name: string;
   photo: string;
   className?: string;
   initialsSize?: number;
+  small?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
-  if (failed || !photo) {
+  const sources = [small && photo ? thumbOf(id) : "", photo].filter(Boolean);
+  const [failures, setFailures] = useState(0);
+  const src = sources[failures];
+  if (!src) {
     return (
       <div className={`portrait placeholder ${className ?? ""}`} style={placeholderStyle(id)} role="img" aria-label={`${name}, illustration`}>
         <span style={{ fontSize: initialsSize }}>{name.slice(0, 1)}</span>
@@ -41,6 +52,14 @@ export function Portrait({
   }
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img className={`portrait ${className ?? ""}`} src={photo} alt={`Portrait of ${name}`} onError={() => setFailed(true)} draggable={false} />
+    <img
+      key={src}
+      className={`portrait ${className ?? ""}`}
+      src={src}
+      alt={`Portrait of ${name}`}
+      decoding="async"
+      onError={() => setFailures((n) => n + 1)}
+      draggable={false}
+    />
   );
 }

@@ -39,7 +39,7 @@ export default function MatchMoment() {
           <span>{user.firstName.slice(0, 1)}</span>
         </div>
         <div className="match-avatar them">
-          <Portrait id={c.id} name={c.name} photo={c.photo} initialsSize={44} />
+          <Portrait id={c.id} name={c.name} photo={c.photo} initialsSize={44} small />
         </div>
       </div>
       <p className="match-typing">

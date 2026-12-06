@@ -130,7 +130,7 @@ export default function Chat() {
         {c ? (
           <>
             <button className="chat-head-who" onClick={() => setProfile(true)} aria-label={`See ${c.name}'s profile and photos`}>
-              <Portrait id={c.id} name={c.name} photo={c.photo} className="avatar sm" initialsSize={18} />
+              <Portrait id={c.id} name={c.name} photo={c.photo} className="avatar sm" initialsSize={18} small />
               <span className="chat-head-text">
                 <span className="name">{c.name}</span>
                 <span className="ai-label">AI character</span>

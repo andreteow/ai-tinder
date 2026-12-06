@@ -77,7 +77,7 @@ export default function Memory() {
       </header>
 
       <section className="memory-hero">
-        {c && <Portrait id={c.id} name={c.name} photo={c.photo} className="avatar lg" initialsSize={34} />}
+        {c && <Portrait id={c.id} name={c.name} photo={c.photo} className="avatar lg" initialsSize={34} small />}
         <h1 className="display small">What {name} remembers about you</h1>
         <p className="muted">
           {p.He} picked these up from your chats and may bring them up later. Delete anything you&apos;d rather {p.he} forgot. It&apos;s gone for

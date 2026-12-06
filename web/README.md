@@ -55,10 +55,17 @@ screen tells her so. API calls send the id in the request body or an `x-user-id`
 
 ## Where things live
 
-- Characters: `../data/characters.json`. Each has `gender` (`"man"` or `"woman"`; missing means `"man"`) and `photos`
-  (up to 7 paths like `/characters/<id>/1.jpg`, main photo first; missing or empty means `[photo]`). Photos live in
-  `public/characters/`. A photo that fails to load is skipped in the gallery; if none load, a soft gradient with the
-  initial is shown. `photo_scenes` (image-generation notes) is never sent to the browser.
+- Characters: `../data/characters.json`, 50 of them: 40 men and 10 women (written for women who like women). Each has
+  `gender` (`"man"` or `"woman"`; missing means `"man"`), `interested_in` and `photos` (7 paths like
+  `/characters/<id>/1.jpg`, main photo first; missing or empty means `[photo]`). Photos live in
+  `public/characters/<id>/` (787x1400 JPEG). A photo that fails to load is skipped in the gallery; if none load, a soft
+  gradient with the initial is shown. `photo_scenes` (image-generation notes) is never sent to the browser.
+- Thumbnails: small avatars (chats list, chat header, match screen, memory screen) use
+  `public/characters/<id>/thumb.jpg`, a 240x240 square cut from near the top of `1.jpg`. After adding a character or
+  changing anyone's `1.jpg`, run `npm run thumbs` (script: `scripts/make-thumbs.mjs`, uses `sharp`) and commit the
+  thumbs. It rewrites every thumb and is safe to re-run. If a thumb is missing the app falls back to the full photo.
+- Photo loading: Discover loads the current card's first photo plus its next photo, and the first photo of the next two
+  cards. Gallery photos further along load only as she taps through.
 - Pronouns: `lib/pronouns.ts` turns `gender` into he/him/his or she/her/her for every screen and every model prompt.
   The user is always she/her.
 - Who she'd like to meet (Men, Women, Everyone) is asked on the gate and stored only in her browser, next to her id
