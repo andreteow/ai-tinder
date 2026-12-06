@@ -17,7 +17,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   return NextResponse.json({ facts });
 }
 
-/** Forget one fact. The rolling summary is rewritten without it in the background. */
+/**
+ * Forget one fact. It is kept as a "forgotten" entry so every later prompt tells him to ignore
+ * it in the old messages (which are not changed), and the summary is rewritten without it.
+ */
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await readJson(req);
@@ -28,6 +31,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   const fact = (await store.listFacts(user.id, character.id)).find((f) => f.id === factId);
   if (!fact) return bad("Not found", 404);
   await store.deleteFact(user.id, character.id, factId);
+  await store.addForgotten(user.id, character.id, fact.text);
   await store.logEvent({ userId: user.id, type: "fact_deleted", characterId: character.id, data: { category: fact.category } });
   after(() =>
     refreshSummary({
@@ -36,7 +40,6 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       character,
       userId: user.id,
       userFirstName: user.firstName,
-      forget: [fact.text],
     }).catch((e) => console.error("[memory]", e)),
   );
   return NextResponse.json({ ok: true });

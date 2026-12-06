@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import type { AppEvent, Fact, Match, Message, UserRecord } from "../types";
+import type { AppEvent, Fact, Forgotten, Match, Message, UserRecord } from "../types";
 import type { NewMessage, Store } from "./types";
 
 interface Db {
@@ -8,6 +8,7 @@ interface Db {
   messages: Message[];
   facts: Fact[];
   summaries: Map<string, string>;
+  forgotten: (Forgotten & { userId: string; characterId: string })[];
   events: (AppEvent & { createdAt: string })[];
 }
 
@@ -15,7 +16,7 @@ interface Db {
 const g = globalThis as unknown as { __memoryDb?: Db };
 const db: Db =
   g.__memoryDb ??
-  (g.__memoryDb = { users: new Map(), matches: [], messages: [], facts: [], summaries: new Map(), events: [] });
+  (g.__memoryDb = { users: new Map(), matches: [], messages: [], facts: [], summaries: new Map(), forgotten: [], events: [] });
 
 const pair = (u: string, c: string) => `${u}::${c}`;
 const now = () => new Date().toISOString();
@@ -83,6 +84,17 @@ export class MemoryStore implements Store {
     if (i < 0) return false;
     db.facts.splice(i, 1);
     return true;
+  }
+  async listForgotten(userId: string, characterId: string) {
+    return db.forgotten
+      .filter((f) => f.userId === userId && f.characterId === characterId)
+      .map(({ id, text, forgottenAt }) => ({ id, text, forgottenAt }));
+  }
+  async addForgotten(userId: string, characterId: string, text: string) {
+    db.forgotten.push({ id: randomUUID(), userId, characterId, text, forgottenAt: now() });
+  }
+  async removeForgotten(userId: string, characterId: string, id: string) {
+    db.forgotten = db.forgotten.filter((f) => !(f.id === id && f.userId === userId && f.characterId === characterId));
   }
   async getSummary(userId: string, characterId: string) {
     return db.summaries.get(pair(userId, characterId)) ?? "";

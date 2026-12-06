@@ -189,6 +189,9 @@ export class MockProvider implements ModelProvider {
       if (existing) {
         if (existing.text !== f.text) ops.push({ op: "update", id: existing.id, text: f.text, category: f.category });
       } else ops.push({ op: "add", category: f.category, text: f.text });
+      // She said a forgotten thing again in this message, so it counts as new and is no longer forgotten.
+      const again = input.forgotten.find((x) => x.text.toLowerCase() === f.text.toLowerCase());
+      if (again) ops.push({ op: "unforget", id: again.id });
     }
     const forget = input.userMessage.match(/\bforget (?:about )?(?:that )?(?:my |i )?(.+)/i);
     if (forget) {

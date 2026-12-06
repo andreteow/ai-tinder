@@ -1,4 +1,4 @@
-import type { AppEvent, Fact, FactCategory, Match, Message, MessageKind, Sender, UserRecord } from "../types";
+import type { AppEvent, Fact, FactCategory, Forgotten, Match, Message, MessageKind, Sender, UserRecord } from "../types";
 
 export interface NewMessage {
   userId: string;
@@ -32,6 +32,11 @@ export interface Store {
   addFact(userId: string, characterId: string, category: FactCategory, text: string): Promise<Fact>;
   updateFact(userId: string, characterId: string, id: string, text: string, category?: FactCategory): Promise<void>;
   deleteFact(userId: string, characterId: string, id: string): Promise<boolean>;
+
+  /** Facts she deleted, oldest first. Her messages are kept; these tell him to ignore them. */
+  listForgotten(userId: string, characterId: string): Promise<Forgotten[]>;
+  addForgotten(userId: string, characterId: string, text: string): Promise<void>;
+  removeForgotten(userId: string, characterId: string, id: string): Promise<void>;
 
   getSummary(userId: string, characterId: string): Promise<string>;
   setSummary(userId: string, characterId: string, summary: string): Promise<void>;

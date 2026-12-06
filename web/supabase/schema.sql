@@ -46,6 +46,17 @@ create table if not exists public.facts (
 );
 create index if not exists facts_pair_idx on public.facts (user_id, character_id);
 
+-- Facts she deleted on the memory screen. Her messages are kept, so the app tells him to
+-- treat these as never learned. Removed again if she tells him the same thing later.
+create table if not exists public.forgotten (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null references public.users(id) on delete cascade,
+  character_id  text not null,
+  text          text not null,
+  forgotten_at  timestamptz not null default now()
+);
+create index if not exists forgotten_pair_idx on public.forgotten (user_id, character_id);
+
 -- Rolling relationship summary, one row per user and character.
 create table if not exists public.summaries (
   user_id       uuid not null references public.users(id) on delete cascade,
@@ -72,6 +83,7 @@ alter table public.users     enable row level security;
 alter table public.matches   enable row level security;
 alter table public.messages  enable row level security;
 alter table public.facts     enable row level security;
+alter table public.forgotten enable row level security;
 alter table public.summaries enable row level security;
 alter table public.events    enable row level security;
 

@@ -1,4 +1,4 @@
-import type { Character, Fact, Message } from "./types";
+import type { Character, Fact, Forgotten, Message } from "./types";
 import { describeGap, formatDay, formatNow } from "./time";
 
 export type ReplyMode = "reply" | "opener" | "return";
@@ -8,6 +8,8 @@ export interface ReplyContext {
   userFirstName: string;
   facts: Fact[];
   summary: string;
+  /** Facts she deleted on the memory screen. They may still appear in `recent`. */
+  forgotten: Forgotten[];
   /** Last ~30 messages, oldest first. For mode "reply" the newest is her message. */
   recent: Message[];
   now: Date;
@@ -95,6 +97,20 @@ ${facts}
 ${ctx.summary || "You have only just matched."}`;
 }
 
+/** What she asked him to forget. Her old messages are kept, so this must override them. */
+export function forgottenBlock(ctx: Pick<ReplyContext, "forgotten" | "timeZone">): string {
+  if (!ctx.forgotten.length) return "";
+  const items = ctx.forgotten.map((f) => `- ${f.text} (she asked you to forget this on ${formatDay(f.forgottenAt, ctx.timeZone)})`);
+  return `# She asked you to forget these (strict)
+${items.join("\n")}
+
+She deleted these from what you remember. They may still appear in earlier messages of this chat, but you no longer know them: act exactly as if she had never told you.
+- Never mention, hint at, allude to, ask about, or act on any of these things, or anything that depends on them (names, people, events, dates, places involved). This holds even when it would fit naturally, even if she asks what you remember, and even if you said it yourself in an earlier message.
+- If she asks about a related topic, answer only from what you still remember above; if that is nothing, say so warmly or ask her to tell you.
+- Never say that she asked you to forget something, and never say you are not allowed to talk about it.
+- Only her newest message can bring one of these back: if her latest message tells you one of these things again, treat it as brand new information she is sharing for the first time and respond to it normally.`;
+}
+
 export function situationBlock(ctx: ReplyContext): string {
   const today = formatNow(ctx.now, ctx.timeZone);
   const gap = ctx.previousMessageAt
@@ -127,6 +143,6 @@ ${task}${safety}`;
 export function buildSystemPrompt(ctx: ReplyContext): { stable: string; dynamic: string } {
   return {
     stable: `${contentRules(ctx.character)}\n\n${characterBible(ctx.character)}`,
-    dynamic: `${memoryBlock(ctx)}\n\n${situationBlock(ctx)}`,
+    dynamic: [memoryBlock(ctx), forgottenBlock(ctx), situationBlock(ctx)].filter(Boolean).join("\n\n"),
   };
 }

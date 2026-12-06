@@ -36,8 +36,11 @@ const EXTRACTION_SCHEMA = {
       items: {
         type: "object",
         properties: {
-          op: { type: "string", enum: ["add", "update", "delete"] },
-          id: { type: "string", description: "Existing fact id for update/delete; empty string for add" },
+          op: { type: "string", enum: ["add", "update", "delete", "unforget"] },
+          id: {
+            type: "string",
+            description: "Existing fact id for update/delete; forgotten id for unforget; empty string for add",
+          },
           category: { type: "string", enum: CATEGORIES },
           text: { type: "string", description: "The fact in plain words, second person; empty string for delete" },
         },
@@ -92,6 +95,14 @@ export class GeminiProvider implements ModelProvider {
     const existing = input.existing.length
       ? input.existing.map((f) => `- id=${f.id} [${f.category}] ${f.text} (learned ${formatDay(f.learnedAt, input.timeZone)})`).join("\n")
       : "(none yet)";
+    const forgotten = input.forgotten.length
+      ? `
+Things she deleted from his memory (he must not know these any more):
+${input.forgotten.map((f) => `- id=${f.id} ${f.text} (deleted ${formatDay(f.forgottenAt, input.timeZone)})`).join("\n")}
+- Never add or update a fact that restores any of these (or details from them), even if his previous message mentions them, unless HER new message itself clearly tells him that thing again.
+- If her new message does tell him one of them again, add the fact as usual and ALSO return {"op":"unforget","id":<that forgotten id>,"category":"other","text":""}.
+`
+      : "";
     const prompt = `You maintain the memory of ${input.character.name}, a fictional character chatting with a woman named ${input.userFirstName} in a romance app.
 Today is ${formatNow(input.now, input.timeZone)}.
 
@@ -106,7 +117,8 @@ Rules:
 - Keep the day she said, and add the date in brackets when useful (e.g. "on Thursday (Dec 10)").
 - Use "update" with the existing id when she corrects or changes something (new job, new date, the interview went well). Use "delete" with the id when a fact is no longer true or she asks him to forget it. Use "add" (id = "") only for genuinely new information.
 - Ignore small talk, flirting, questions to him, and anything that is not about her. Never store anything sexual or explicit.
-- If nothing durable changed, return an empty operations list.`;
+- If nothing durable changed, return an empty operations list.
+${forgotten}`;
 
     try {
       const res = await this.ai.models.generateContent({
@@ -124,6 +136,7 @@ Rules:
         operations?: { op: string; id: string; category: string; text: string }[];
       };
       const known = new Set(input.existing.map((f) => f.id));
+      const forgottenIds = new Set(input.forgotten.map((f) => f.id));
       const ops: FactOp[] = [];
       for (const o of parsed.operations ?? []) {
         const category = (CATEGORIES as string[]).includes(o.category) ? (o.category as FactCategory) : "other";
@@ -131,6 +144,7 @@ Rules:
         if (o.op === "add" && text) ops.push({ op: "add", category, text });
         else if (o.op === "update" && known.has(o.id) && text) ops.push({ op: "update", id: o.id, text, category });
         else if (o.op === "delete" && known.has(o.id)) ops.push({ op: "delete", id: o.id });
+        else if (o.op === "unforget" && forgottenIds.has(o.id)) ops.push({ op: "unforget", id: o.id });
       }
       return ops;
     } catch (err) {
@@ -144,7 +158,7 @@ Rules:
       .map((m) => `${m.sender === "user" ? input.userFirstName : input.character.name}: ${m.content}`)
       .join("\n");
     const forget = input.forget?.length
-      ? `\nShe asked him to forget these. Remove them and anything that depends on them:\n${input.forget.map((f) => `- ${f}`).join("\n")}\n`
+      ? `\nShe asked him to forget these. They may still appear in the conversation below; leave them and anything that depends on them out of the notes completely:\n${input.forget.map((f) => `- ${f}`).join("\n")}\n`
       : "";
     const prompt = `You keep the private relationship notes of ${input.character.name}, a fictional character in a romance app, about ${input.userFirstName}.
 Today is ${formatNow(input.now, input.timeZone)}.

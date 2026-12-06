@@ -59,6 +59,13 @@ export interface Fact {
   updatedAt: string; // ISO
 }
 
+/** A fact she deleted on the memory screen. He must act as if he never learned it. */
+export interface Forgotten {
+  id: string;
+  text: string; // the deleted fact, as it was worded
+  forgottenAt: string; // ISO
+}
+
 export interface Match {
   userId: string;
   characterId: string;
@@ -91,4 +98,6 @@ export interface AppEvent {
 export type FactOp =
   | { op: "add"; category: FactCategory; text: string }
   | { op: "update"; id: string; text: string; category?: FactCategory }
-  | { op: "delete"; id: string };
+  | { op: "delete"; id: string }
+  /** She told him a forgotten thing again in her new message, so it is no longer forgotten. */
+  | { op: "unforget"; id: string };

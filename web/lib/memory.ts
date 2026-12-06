@@ -19,7 +19,8 @@ export async function applyFactOps(store: Store, userId: string, characterId: st
   for (const op of ops) {
     if (op.op === "add") touched.push(await store.addFact(userId, characterId, op.category, op.text));
     else if (op.op === "update") await store.updateFact(userId, characterId, op.id, op.text, op.category);
-    else await store.deleteFact(userId, characterId, op.id);
+    else if (op.op === "delete") await store.deleteFact(userId, characterId, op.id);
+    else await store.removeForgotten(userId, characterId, op.id);
   }
   if (ops.some((o) => o.op === "update")) {
     const ids = new Set(ops.flatMap((o) => (o.op === "update" ? [o.id] : [])));
@@ -34,11 +35,15 @@ export async function updateMemoryAfterUserMessage(
   args: PairArgs & { userMessage: string; previousCharacterMessage?: string },
 ): Promise<Fact[]> {
   const { store, model, character, userId } = args;
-  const existing = await store.listFacts(userId, character.id);
+  const [existing, forgotten] = await Promise.all([
+    store.listFacts(userId, character.id),
+    store.listForgotten(userId, character.id),
+  ]);
   const ops = await model.extractFacts({
     character,
     userFirstName: args.userFirstName,
     existing,
+    forgotten,
     userMessage: args.userMessage,
     previousCharacterMessage: args.previousCharacterMessage,
     now: new Date(),
@@ -51,12 +56,14 @@ export async function updateMemoryAfterUserMessage(
   return touched;
 }
 
-export async function refreshSummary(args: PairArgs & { forget?: string[] }): Promise<void> {
+/** Rewrites the summary. Everything she asked him to forget is always kept out of it. */
+export async function refreshSummary(args: PairArgs): Promise<void> {
   const { store, model, character, userId } = args;
-  const [previousSummary, facts, recent] = await Promise.all([
+  const [previousSummary, facts, recent, forgotten] = await Promise.all([
     store.getSummary(userId, character.id),
     store.listFacts(userId, character.id),
     store.listMessages(userId, character.id, RECENT_MESSAGE_WINDOW),
+    store.listForgotten(userId, character.id),
   ]);
   const summary = await model.summarize({
     character,
@@ -66,7 +73,7 @@ export async function refreshSummary(args: PairArgs & { forget?: string[] }): Pr
     recent,
     now: new Date(),
     timeZone: args.timeZone,
-    forget: args.forget,
+    forget: forgotten.map((f) => f.text),
   });
   await store.setSummary(userId, character.id, summary);
 }

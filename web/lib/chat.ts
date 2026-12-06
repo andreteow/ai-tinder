@@ -46,10 +46,11 @@ export function streamCharacterMessage(opts: {
     async start(controller) {
       let full = "";
       try {
-        const [facts, summary, recent] = await Promise.all([
+        const [facts, summary, recent, forgotten] = await Promise.all([
           store.listFacts(userId, character.id),
           store.getSummary(userId, character.id),
           store.listMessages(userId, character.id, RECENT_MESSAGE_WINDOW),
+          store.listForgotten(userId, character.id),
         ]);
         for await (const piece of model.streamReply({
           character,
@@ -57,6 +58,7 @@ export function streamCharacterMessage(opts: {
           facts,
           summary,
           recent,
+          forgotten,
           now: new Date(),
           timeZone: opts.timeZone,
           previousMessageAt: opts.previousMessageAt ?? null,

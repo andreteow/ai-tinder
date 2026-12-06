@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { AppEvent, Fact, FactCategory, Match, Message, UserRecord } from "../types";
+import type { AppEvent, Fact, FactCategory, Forgotten, Match, Message, UserRecord } from "../types";
 import type { NewMessage, Store } from "./types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -21,6 +21,7 @@ const toFact = (r: any): Fact => ({
   learnedAt: r.learned_at,
   updatedAt: r.updated_at,
 });
+const toForgotten = (r: any): Forgotten => ({ id: String(r.id), text: r.text, forgottenAt: r.forgotten_at });
 const toMatch = (r: any): Match => ({ userId: r.user_id, characterId: r.character_id, createdAt: r.created_at });
 
 function check<T>(res: { data: T; error: { message: string } | null }, what: string): T {
@@ -150,6 +151,27 @@ export class SupabaseStore implements Store {
       "deleteFact",
     ) as any[];
     return rows.length > 0;
+  }
+  async listForgotten(userId: string, characterId: string) {
+    const rows = check(
+      await this.db
+        .from("forgotten")
+        .select()
+        .eq("user_id", userId)
+        .eq("character_id", characterId)
+        .order("forgotten_at", { ascending: true }),
+      "listForgotten",
+    ) as any[];
+    return rows.map(toForgotten);
+  }
+  async addForgotten(userId: string, characterId: string, text: string) {
+    check(await this.db.from("forgotten").insert({ user_id: userId, character_id: characterId, text }), "addForgotten");
+  }
+  async removeForgotten(userId: string, characterId: string, id: string) {
+    check(
+      await this.db.from("forgotten").delete().eq("id", id).eq("user_id", userId).eq("character_id", characterId),
+      "removeForgotten",
+    );
   }
   async getSummary(userId: string, characterId: string) {
     const r = check(
