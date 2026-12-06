@@ -3,15 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DemoBadge } from "@/components/Chrome";
+import { SeekingChoice } from "@/components/Seeking";
 import { getLocalUser, newUserId, postJson, saveLocalUser } from "@/lib/client";
+import type { Seeking } from "@/lib/pronouns";
 
-/** Screen 1: the gate. 18+ confirmation, AI-fiction notice, first name. */
+/** Screen 1: the gate. 18+ confirmation, AI-fiction notice, first name, who she'd like to meet. */
 export default function Gate() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [adult, setAdult] = useState(false);
   const [fiction, setFiction] = useState(false);
   const [name, setName] = useState("");
+  const [seeking, setSeeking] = useState<Seeking | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,16 +23,17 @@ export default function Gate() {
     else setReady(true);
   }, [router]);
 
-  const canGo = adult && fiction && name.trim().length > 0 && !busy;
+  const canGo = adult && fiction && name.trim().length > 0 && seeking !== null && !busy;
 
   async function begin(e: React.FormEvent) {
     e.preventDefault();
     if (!canGo) return;
     setBusy(true);
     setError("");
-    const user = { id: newUserId(), firstName: name.trim().slice(0, 40) };
+    if (!seeking) return;
+    const user = { id: newUserId(), firstName: name.trim().slice(0, 40), seeking };
     try {
-      await postJson("/api/gate", { userId: user.id, firstName: user.firstName, adult, acceptedFiction: fiction });
+      await postJson("/api/gate", { userId: user.id, firstName: user.firstName, adult, acceptedFiction: fiction, preference: seeking });
       saveLocalUser(user);
       sessionStorage.removeItem("towr.session");
       router.push("/discover");
@@ -53,7 +57,7 @@ export default function Gate() {
           <br />
           <em>remembers</em>
         </h1>
-        <p className="lede">Ten men, written like the heroes in your favourite books. Tell him about your day. Next week, he&apos;ll ask how it went.</p>
+        <p className="lede">Men and women written like the love interests in your favourite books. Tell them about your day. Next week, they&apos;ll ask how it went.</p>
       </div>
 
       <form className="gate-card" onSubmit={begin}>
@@ -76,11 +80,13 @@ export default function Gate() {
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="What should he call you?"
+            placeholder="What should they call you?"
             autoComplete="given-name"
             maxLength={40}
           />
         </label>
+
+        <SeekingChoice value={seeking} onChange={setSeeking} />
 
         {error && <p className="error">{error}</p>}
         <button className="btn primary" type="submit" disabled={!canGo}>
