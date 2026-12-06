@@ -73,6 +73,9 @@ screen tells her so. API calls send the id in the request body or an `x-user-id`
   or a device restored from her private link, which restores identity only) is asked once on Discover.
 - Discover order: shuffled per user, seeded by her id (stable across reloads and devices). Anyone she already swiped
   on is hidden; when she has seen everyone she can revisit the ones she passed on.
+- Cast review: `/review` (`app/review/`), an unlisted internal page (nothing links to it, `noindex`) that shows all 50
+  characters in file order, numbered, with every text field and all 7 photos numbered 1 to 7, so the owner can say
+  which to replace. Server-rendered from the same loader at build time; no login, writes nothing, records no events.
 - Model names: `lib/config.ts` (one place to change them).
 - How he is told to behave (content rules, safety, memory): `lib/prompt.ts`.
 - Storage: `lib/storage/` (in-memory and Supabase versions of the same interface).

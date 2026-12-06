@@ -14,6 +14,9 @@ One question: do women who read romance come back on their own on day 7 and day 
 - No gems, no cooldowns, no chat caps, no photo or voice store. Every character has 7 photos, all free to see. Payment is out of scope for this build.
 - The swipe is only discovery: every right-swipe matches (no fake scarcity), and the character texts first.
 
+## Test pass mark
+Decided by the owner on 6 December 2026. The two-week tester run passes if at least 1 in 3 testers come back on day 7 without a reminder and at least 1 in 5 come back on day 14. The chat model stays Gemini 4 Hydrogen for the whole test.
+
 ## The one thing: memory
 The character must remember the user across days and weeks and bring things up unprompted.
 - Per user-and-character pair, store: (1) every message, (2) a list of durable facts about the user (name, job, people in her life, worries, plans with dates, preferences, things she said about the character), each with the date learned, (3) a rolling relationship summary (where they stand, running jokes, unresolved threads).
@@ -29,6 +32,8 @@ The character must remember the user across days and weeks and bring things up u
 4. Chats list. Small avatars here, in the chat header, on the match screen and on the memory screen use a 240x240 thumbnail, not the full photo.
 5. Chat: text only, typing indicator, realistic short delay, streamed reply.
 6. Memory screen per character.
+
+Internal page (not part of the tester flow): `/review`, the cast review page. Unlisted (no link to it anywhere in the app, `noindex`), no login, no user id, writes nothing and records no events. It shows all 50 characters in file order, numbered 1 to 50, with every text field she reads or he is written from (not `appearance` or `photo_scenes`) and all 7 photos numbered 1 to 7, so the owner can say which character or photo to replace.
 
 ## Technical shape
 - Next.js (App Router, TypeScript) in `app/` at repo root level folder `web/`. Deployable to Vercel.

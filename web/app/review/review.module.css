@@ -1,0 +1,325 @@
+/* Cast review page (/review). Uses the app's colours and fonts from globals.css. */
+
+/* The app shell is a 430px phone column; this internal page uses the full width, and needs the
+   shell not to clip so the filter bar can stick. Only applies while the review page is mounted. */
+:global(.phone):has(.root) {
+  max-width: none;
+  overflow: visible;
+  box-shadow: none;
+}
+
+.root {
+  min-height: 100dvh;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 16px 80px;
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+.header {
+  padding: 28px 0 14px;
+}
+.title {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 34px;
+  line-height: 1.1;
+  margin: 0;
+  color: var(--wine-deep);
+}
+.count {
+  margin: 6px 0 0;
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+.howto {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  background: var(--blush);
+  border-radius: 12px;
+  font-size: 15px;
+  color: var(--wine-deep);
+}
+
+/* ---------- sticky filter row ---------- */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line);
+}
+.segs {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  padding: 3px;
+}
+.seg {
+  border: 0;
+  background: none;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+.seg[aria-pressed="true"] {
+  background: var(--wine);
+  color: #fff;
+}
+.segCount {
+  opacity: 0.7;
+  font-size: 12px;
+}
+.search,
+.jump {
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: 260px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  padding: 7px 14px;
+  font-size: 15px;
+}
+.search:focus,
+.jump:focus {
+  outline: 2px solid var(--rose);
+  outline-offset: 1px;
+}
+.shown {
+  font-size: 13px;
+  color: var(--muted);
+}
+.none {
+  color: var(--muted);
+  padding: 24px 0;
+}
+
+/* ---------- one character ---------- */
+.section {
+  padding: 26px 0 30px;
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 120px;
+}
+.section[hidden] {
+  display: none;
+}
+.head {
+  max-width: 75ch;
+}
+.name {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 28px;
+  line-height: 1.15;
+  margin: 0 0 4px;
+  color: var(--ink);
+}
+.num {
+  color: var(--wine);
+}
+.age {
+  color: var(--ink-soft);
+  font-size: 22px;
+}
+.gender {
+  margin-left: 10px;
+  vertical-align: middle;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--wine);
+  border: 1px solid var(--rose);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.meta {
+  margin: 2px 0;
+  color: var(--ink-soft);
+}
+.label {
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--wine);
+  font-weight: 600;
+  margin: 0 6px 0 0;
+}
+.tags {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  margin: 8px 0;
+}
+.tags li {
+  background: var(--blush);
+  color: var(--wine-deep);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+.hook {
+  font-family: var(--serif);
+  font-size: 19px;
+  font-style: italic;
+  color: var(--ink);
+  margin: 8px 0 0;
+}
+
+/* Photos: horizontal scroll on phones, 7 across on wide screens. Fixed 9:16 boxes so nothing jumps. */
+.photos {
+  list-style: none;
+  margin: 16px -16px 0;
+  padding: 0 16px 6px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 16px;
+  -webkit-overflow-scrolling: touch;
+}
+.photoItem {
+  flex: 0 0 42%;
+  scroll-snap-align: start;
+}
+.photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--blush);
+  cursor: zoom-in;
+}
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photoNum {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(42, 29, 35, 0.78);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 26px;
+  text-align: center;
+}
+@media (min-width: 900px) {
+  .photos {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    overflow: visible;
+    margin: 16px 0 0;
+    padding: 0;
+  }
+}
+
+/* ---------- text ---------- */
+.text {
+  max-width: 75ch;
+  margin-top: 16px;
+}
+.field {
+  margin: 14px 0 0;
+}
+.field p {
+  margin: 4px 0 0;
+  font-size: 16px;
+}
+.bubbles {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bubble {
+  position: relative;
+  max-width: 88%;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 18px 6px;
+  padding: 10px 14px 10px 38px;
+  font-size: 15.5px;
+}
+.bubbleNum {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wine);
+}
+.details {
+  margin: 12px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  padding: 8px 14px;
+}
+.details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--wine-deep);
+}
+.details p,
+.arc {
+  margin: 8px 0 4px;
+}
+.arc {
+  padding-left: 22px;
+}
+.arc li {
+  margin: 4px 0;
+}
+
+/* ---------- lightbox ---------- */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(20, 12, 16, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  cursor: zoom-out;
+}
+.lightbox img {
+  max-width: 100%;
+  max-height: calc(100dvh - 70px);
+  aspect-ratio: 9 / 16;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.lbLabel {
+  color: #f6d9dc;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
