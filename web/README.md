@@ -42,6 +42,16 @@ paste the contents of `supabase/schema.sql`, and run it once. It creates the tab
 3. Deploy. The characters are read from `data/characters.json` at the repository root
    (if it is missing, two placeholder characters from `web/data/characters.sample.json` are used).
 
+## Keeping her chats across devices
+
+There are no accounts. Her anonymous id (a random UUID made with the browser's secure random generator) is the key to her chats.
+From the Chats screen ("Keep your chats", also offered once after her first conversation) she gets a private link,
+`https://<site>/restore#<her id>`, to copy, share or email to herself. Opening it on another device, or after clearing the
+browser, restores her chats. The id sits after `#`, so it is never sent to the server in the page request; the restore page
+reads it in the browser, removes it from the address bar, checks it with `/api/restore`, then stores it. If the browser
+already has someone else's chats, she is asked before they are replaced. Anyone with the link can read her chats, and the
+screen tells her so. API calls send the id in the request body or an `x-user-id` header, not in URLs.
+
 ## Where things live
 
 - Characters: `../data/characters.json`. Photos: `public/characters/<id>.jpg` (a soft gradient with his initial is shown until a photo exists).
@@ -50,4 +60,9 @@ paste the contents of `supabase/schema.sql`, and run it once. It creates the tab
 - Storage: `lib/storage/` (in-memory and Supabase versions of the same interface).
 - AI: `lib/model/` (Gemini and demo versions of the same interface).
 - Analytics events logged to the `events` table: `gate_passed`, `swipe`, `match`, `message_sent`,
-  `session_start`, `memory_opened`, plus `fact_deleted`.
+  `session_start`, `memory_opened`, plus `fact_deleted`, `link_created` (she copied, shared or emailed her private link;
+  `data.method`, `data.source`) and `link_restored` (her link was opened and her chats restored on a browser).
+  No schema change is needed for these.
+- His first message after a match is one of the character's three pre-written `opening_messages` (with her first name
+  after the greeting where there is one), so it shows in about a second with no model call. Return callbacks and all
+  replies are written by the model.

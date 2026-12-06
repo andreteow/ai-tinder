@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 /** "What he remembers about you": the facts in plain words. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const url = new URL(req.url);
-  const pair = await requirePair(url.searchParams.get("userId"), id);
+  // Her id is her key: read it from a header so it stays out of URLs and access logs (query kept for old clients).
+  const pair = await requirePair(req.headers.get("x-user-id") ?? new URL(req.url).searchParams.get("userId"), id);
   if ("error" in pair) return pair.error;
   const { store, user, character } = pair;
   const facts = await store.listFacts(user.id, character.id);

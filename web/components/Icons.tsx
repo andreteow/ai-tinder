@@ -58,3 +58,9 @@ export const InfoIcon = ({ size }: P) => (
     <path d="M12 11v6M12 7.5v.5" />
   </svg>
 );
+export const KeyIcon = ({ size }: P) => (
+  <svg {...base(size)}>
+    <circle cx="8" cy="15" r="4" />
+    <path d="M11 12l9-9M16 7l3 3M14 9l2 2" />
+  </svg>
+);

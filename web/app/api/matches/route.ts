@@ -6,7 +6,8 @@ import { getStore } from "@/lib/storage";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const userId = new URL(req.url).searchParams.get("userId");
+  // Her id is her key: read it from a header so it stays out of URLs and access logs (query kept for old clients).
+  const userId = req.headers.get("x-user-id") ?? new URL(req.url).searchParams.get("userId");
   if (!isUuid(userId)) return bad("Missing user", 401);
   const store = getStore();
   const matches = await store.listMatches(userId);

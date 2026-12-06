@@ -26,27 +26,38 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const pair = await requirePair(body.userId, id);
   if ("error" in pair) return pair.error;
   const { store, user, character } = pair;
-  if (!(await store.getMatch(user.id, character.id))) return bad("Not matched", 403);
+  // Independent reads in parallel: every round trip here delays his first word.
+  const [match, last] = await Promise.all([store.getMatch(user.id, character.id), store.lastMessage(user.id, character.id)]);
+  if (!match) return bad("Not matched", 403);
 
   const model = getModel();
   const timeZone = str(body.timeZone, 64) || undefined;
   const base = { store, model, character, userId: user.id, userFirstName: user.firstName, timeZone };
-  const last = await store.lastMessage(user.id, character.id);
 
   const text = str(body.text, 2000).trim();
   if (text) {
     const previousCharacterMessage = last?.sender === "character" ? last.content : undefined;
-    await store.addMessage({ userId: user.id, characterId: character.id, sender: "user", content: text });
-    await store.logEvent({ userId: user.id, type: "message_sent", characterId: character.id, data: { length: text.length } });
+    // Saved while the reply context is being read (the stream awaits it), not before.
+    const userMessage = store.addMessage({ userId: user.id, characterId: character.id, sender: "user", content: text });
+    after(() =>
+      store
+        .logEvent({ userId: user.id, type: "message_sent", characterId: character.id, data: { length: text.length } })
+        .catch((e) => console.error("[events]", e)),
+    );
 
     const memoryArgs = { ...base, userMessage: text, previousCharacterMessage };
     let newFacts: Fact[] | undefined;
     if (model.mode === "mock") {
       // Instant and local: run first so the canned reply can react to what she said.
+      await userMessage;
       newFacts = await updateMemoryAfterUserMessage(memoryArgs);
     } else {
       // Real model: extract in the background, after the response is sent.
-      after(() => updateMemoryAfterUserMessage(memoryArgs).catch((e) => console.error("[memory]", e)));
+      after(() =>
+        userMessage
+          .then(() => updateMemoryAfterUserMessage(memoryArgs))
+          .catch((e) => console.error("[memory]", e)),
+      );
     }
 
     const stream = streamCharacterMessage({
@@ -55,6 +66,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       previousMessageAt: last?.createdAt ?? null,
       safetyFlag: looksLikeSelfHarm(text),
       newFacts,
+      userMessage,
     });
     return new Response(stream, { headers: STREAM_HEADERS });
   }

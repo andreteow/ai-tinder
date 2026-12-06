@@ -68,6 +68,7 @@ create table if not exists public.summaries (
 
 -- Analytics events for day-1/7/14 return rates.
 -- type: gate_passed | swipe | match | message_sent | session_start | memory_opened | fact_deleted
+--       | link_created | link_restored (free text, so new types need no schema change)
 create table if not exists public.events (
   id            bigint generated always as identity primary key,
   user_id       uuid not null,

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BottomNav, TopBar } from "@/components/Chrome";
+import { KeyIcon } from "@/components/Icons";
 import { Portrait } from "@/components/Portrait";
 import { relativeTime, useUser } from "@/lib/client";
 import type { Message, PublicCharacter } from "@/lib/types";
@@ -20,7 +21,7 @@ export default function Chats() {
 
   useEffect(() => {
     if (!user) return;
-    fetch(`/api/matches?userId=${user.id}`)
+    fetch("/api/matches", { headers: { "x-user-id": user.id } })
       .then((r) => r.json())
       .then((d) => setRows(d.matches ?? []))
       .catch(() => setRows([]));
@@ -38,6 +39,15 @@ export default function Chats() {
             Discover
           </Link>
         </div>
+      )}
+      {rows && rows.length > 0 && (
+        <Link href="/keep" className="keep-row">
+          <KeyIcon size={20} />
+          <span>
+            <strong>Keep your chats</strong>
+            <small>Get a private link to come back on any device</small>
+          </span>
+        </Link>
       )}
       <ul className="chat-list">
         {rows?.map((r) => (

@@ -36,7 +36,7 @@ export default function Memory() {
 
   useEffect(() => {
     if (!user) return;
-    fetch(`/api/memory/${id}?userId=${user.id}`)
+    fetch(`/api/memory/${id}`, { headers: { "x-user-id": user.id } })
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d) => setFacts(d.facts))
       .catch(() => {

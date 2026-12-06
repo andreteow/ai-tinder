@@ -87,6 +87,7 @@ export default function Gate() {
           {busy ? "One moment…" : "Begin"}
         </button>
         <p className="fineprint">No account needed. Romantic and flirty, never explicit.</p>
+        <p className="fineprint">Been here before? Open your private link to get your chats back.</p>
       </form>
     </main>
   );

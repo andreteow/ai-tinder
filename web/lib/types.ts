@@ -85,7 +85,9 @@ export type EventType =
   | "message_sent"
   | "session_start"
   | "memory_opened"
-  | "fact_deleted";
+  | "fact_deleted"
+  | "link_created"
+  | "link_restored";
 
 export interface AppEvent {
   userId: string;

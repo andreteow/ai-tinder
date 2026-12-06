@@ -26,9 +26,24 @@ export function saveLocalUser(u: LocalUser) {
   localStorage.setItem(KEY, JSON.stringify(u));
 }
 
+/**
+ * Her id is also the private key to her chats, so it must be unguessable: 122 random bits from
+ * the browser's cryptographically secure generator (never Math.random). Falls back to
+ * getRandomValues on older browsers that lack randomUUID.
+ */
 export function newUserId(): string {
-  return crypto.randomUUID();
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; // version 4
+  b[8] = (b[8] & 0x3f) | 0x80; // RFC 4122 variant
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
+
+/** The private "keep your chats" link. The id goes after #, so it is never sent to the server in the page request. */
+export const keepLink = (id: string) => `${location.origin}/restore#${id}`;
+
+export const KEEP_NUDGE = "towr.keepNudged";
 
 export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -41,6 +56,10 @@ export function getSwiped(): Record<string, "left" | "right"> {
 }
 export function setSwiped(id: string, dir: "left" | "right") {
   localStorage.setItem(SWIPED, JSON.stringify({ ...getSwiped(), [id]: dir }));
+}
+/** After restoring her chats on a new device: hide the men she already matched with from Discover. */
+export function setSwipedAll(rightIds: string[]) {
+  localStorage.setItem(SWIPED, JSON.stringify(Object.fromEntries(rightIds.map((id) => [id, "right"]))));
 }
 export function clearPassed() {
   const s = getSwiped();
@@ -67,7 +86,10 @@ export function useUser(): LocalUser | null {
       body: JSON.stringify({ userId: u.id, firstName: u.firstName, newSession: fresh, path: location.pathname }),
     }).catch(() => undefined);
     sessionReady = sync.then(() => undefined);
-    sync.finally(() => setUser(u));
+    // Only the first page of a browser session waits for the server; after that this sync is a
+    // background refresh and is not allowed to delay the page (e.g. his reply after a match).
+    if (fresh) sync.finally(() => setUser(u));
+    else setUser(u);
   }, [router]);
   return user;
 }

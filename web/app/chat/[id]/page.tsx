@@ -6,12 +6,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DemoBadge } from "@/components/Chrome";
 import { BackIcon, BookmarkIcon, SendIcon } from "@/components/Icons";
 import { Portrait } from "@/components/Portrait";
-import { postJson, timeZone, useUser } from "@/lib/client";
+import { KEEP_NUDGE, postJson, timeZone, useUser } from "@/lib/client";
 import type { Message, PublicCharacter } from "@/lib/types";
 
 type Bubble = Pick<Message, "id" | "sender" | "content" | "createdAt">;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const OPENER_TYPING_MS = 900;
 
 /** Screen 5: chat. Text only, typing indicator, short realistic delay, streamed reply. */
 export default function Chat() {
@@ -23,6 +24,7 @@ export default function Chat() {
   const [streaming, setStreaming] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
+  const [nudge, setNudge] = useState(false);
   const opened = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -71,20 +73,37 @@ export default function Chat() {
   useEffect(() => {
     if (!user || opened.current) return;
     opened.current = true;
-    postJson<{ character: PublicCharacter; messages: Message[]; pending: "opener" | "return" | null }>(`/api/chat/${id}/open`, {
-      userId: user.id,
-    })
+    postJson<{ character: PublicCharacter; messages: Message[]; pending: "opener" | "return" | null; fresh: string | null }>(
+      `/api/chat/${id}/open`,
+      { userId: user.id },
+    )
       .then((d) => {
         setC(d.character);
-        setMessages(d.messages);
-        if (d.pending) runStream({ mode: d.pending }, d.pending === "opener" ? 1800 : 1500);
+        if (d.fresh) {
+          // His pre-written first text is already here: a short typing beat, then show it.
+          setMessages(d.messages.filter((m) => m.id !== d.fresh));
+          setTyping(true);
+          setTimeout(() => {
+            setMessages(d.messages);
+            setTyping(false);
+          }, OPENER_TYPING_MS);
+        } else setMessages(d.messages);
+        if (d.pending) runStream({ mode: d.pending }, 1200);
       })
       .catch(() => setError("Couldn't open this chat."));
   }, [user, id, runStream]);
 
+  // One-time nudge after her first real conversation: offer the private link to keep her chats.
+  const said = messages.filter((m) => m.sender === "user").length;
+  useEffect(() => {
+    if (nudge || typing || said < 3 || localStorage.getItem(KEEP_NUDGE)) return;
+    localStorage.setItem(KEEP_NUDGE, "1");
+    setNudge(true);
+  }, [said, typing, nudge]);
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, streaming, typing]);
+  }, [messages, streaming, typing, nudge]);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -92,8 +111,9 @@ export default function Chat() {
     if (!text || typing) return;
     setInput("");
     setMessages((m) => [...m, { id: `local-${Date.now()}`, sender: "user", content: text, createdAt: new Date().toISOString() }]);
-    // Feels human: a beat to "read", then typing for a bit.
-    await runStream({ text }, 900 + Math.min(text.length * 12, 900) + Math.random() * 600);
+    // Feels human: a short beat before his words show. It runs alongside the request (see runStream),
+    // so it only matters when the reply is fast and is never added on top of a slow one.
+    await runStream({ text }, 500 + Math.min(text.length * 8, 700) + Math.random() * 400);
   }
 
   return (
@@ -143,6 +163,22 @@ export default function Chat() {
         )}
         {streaming !== null && <div className="bubble him">{streaming}</div>}
         {error && <p className="error center">{error}</p>}
+        {nudge && !typing && (
+          <div className="keep-nudge" role="note">
+            <p>
+              <strong>Want to keep this?</strong> Get a private link so you can come back to {c?.name ?? "him"} on any device, even if you
+              clear your browser.
+            </p>
+            <div className="row">
+              <Link href="/keep?from=nudge" className="btn primary small">
+                Keep my chats
+              </Link>
+              <button className="btn ghost small" onClick={() => setNudge(false)}>
+                Not now
+              </button>
+            </div>
+          </div>
+        )}
         <div ref={endRef} />
       </div>
 
