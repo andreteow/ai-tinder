@@ -1,4 +1,4 @@
-import { GoogleGenAI, HarmBlockThreshold, HarmCategory, type Content, type SafetySetting } from "@google/genai";
+import { GoogleGenAI, HarmBlockThreshold, HarmCategory, ThinkingLevel, type Content, type SafetySetting } from "@google/genai";
 import { MODELS } from "../config";
 import { buildSystemPrompt, type ReplyContext } from "../prompt";
 import { formatDay, formatNow } from "../time";
@@ -64,19 +64,27 @@ export class GeminiProvider implements ModelProvider {
           systemInstruction: `${stable}\n\n${dynamic}`,
           safetySettings: SAFETY,
           temperature: 0.9,
-          maxOutputTokens: 2048,
+          // Thinking tokens count toward this limit, so leave generous room.
+          maxOutputTokens: 8192,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }, // short chat replies; keeps latency down
         },
       });
+      let finish: string | undefined;
+      let blocked: string | undefined;
       for await (const chunk of stream) {
+        finish = chunk.candidates?.[0]?.finishReason ?? finish;
+        blocked = chunk.promptFeedback?.blockReason ?? blocked;
         const text = chunk.text;
         if (text) {
           emitted = true;
           yield text;
         }
       }
+      if (!emitted) console.warn(`[gemini] empty reply (finishReason=${finish}, blockReason=${blocked})`);
     } catch (err) {
       console.error("[gemini] reply failed:", err);
     }
+    // Blocked or empty: stay in character rather than showing an error.
     if (!emitted) yield fallbackLine();
   }
 
@@ -109,6 +117,7 @@ Rules:
           responseJsonSchema: EXTRACTION_SCHEMA,
           safetySettings: SAFETY,
           temperature: 0.2,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         },
       });
       const parsed = JSON.parse(res.text || "{}") as {
