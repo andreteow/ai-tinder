@@ -98,7 +98,7 @@ export function ruleBasedExtract(message: string): Found[] {
 
 function factToTopic(f: Fact): string {
   return lowerFirst(f.text)
-    .replace(/^you have /, "your ")
+    .replace(/^you have (?:an? |the )?/, "your ")
     .replace(/^you're /, "how you're ")
     .replace(/^you /, "how you ");
 }
@@ -145,7 +145,7 @@ export class MockProvider implements ModelProvider {
       return `Honest answer, stepping out for a second: I'm an AI character, a piece of fiction written for this app. Not a real man. But I'm paying attention to everything you tell me, and I'd like to keep talking, if you would.`;
     }
     if (looksExplicit(herText)) {
-      const quoted = c.boundaries.match(/['"“‘]([^'"”’]{8,})['"”’]/);
+      const quoted = c.boundaries.match(/["“]([^"”]{12,})["”]/);
       return quoted ? quoted[1] : `Slow down, trouble. Some chapters are better saved for later. Tell me about your day instead?`;
     }
 
@@ -158,7 +158,7 @@ export class MockProvider implements ModelProvider {
     }
     const plan = nf.find((f) => f.category === "plans");
     if (plan) {
-      const topic = factToTopic(plan).replace(/^your /, "");
+      const topic = lowerFirst(plan.text).replace(/^you have /, "").replace(/^you /, "");
       bits.push(pick([`And ${topic}? Okay, I'm officially invested. What's it for?`, `${cap(topic)}, noted. I'll want a full report. Nervous or excited?`]));
     }
     const worry = nf.find((f) => f.category === "worries");

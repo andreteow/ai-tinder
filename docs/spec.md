@@ -34,7 +34,7 @@ The character must remember the user across days and weeks and bring things up u
 - Next.js (App Router, TypeScript) in `app/` at repo root level folder `web/`. Deployable to Vercel.
 - Data: Supabase Postgres (tables: users, matches, messages, facts, summaries, events). Anonymous user id stored in the browser; no login for the test.
 - Model calls only from server routes; keys only in environment variables, never in the browser or the repo.
-- Chat model: Claude (latest Sonnet-tier for replies, latest Haiku-tier for fact extraction). Model ids in one config file so they can be swapped.
+- Chat model: Google Gemini 4 Hydrogen (`gemini-4-hydrogen`) for replies, fact extraction and summaries (one config constant each, so they can differ later). Model ids in one config file so they can be swapped.
 - Events table logs: gate passed, swipe, match, message sent, session start, memory screen opened. Needed for day-1/7/14 return rates.
 - Must run locally with no keys in a clearly labelled mock mode (canned replies, in-memory store) so the UI can be reviewed.
 

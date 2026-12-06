@@ -1,0 +1,53 @@
+# The One Who Remembers (test build)
+
+A phone-style web app: swipe on AI characters, chat with them, and they remember you across days.
+Built with Next.js. It runs fine on a laptop with no keys at all ("demo mode") so you can review the screens.
+
+## Run it on your computer
+
+You need Node.js 20 or newer (https://nodejs.org).
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Open http://localhost:3000 in your browser. On a desktop the app shows as a phone-width column.
+For the best feel, open your browser's device toolbar and pick a phone.
+
+With no keys set you will see a small **Demo mode** label: replies are canned examples and nothing is saved
+after you stop the server. The memory screen still works (it uses simple rules to pick up things like
+"my name is…", "I work as…", "my sister…", "I have an interview on Thursday").
+
+## Turning on the real thing
+
+Copy `.env.example` to `.env.local` and fill in the values. Restart `npm run dev` after any change.
+
+| Variable | What it is | If empty |
+|---|---|---|
+| `GEMINI_API_KEY` | Your Google Gemini API key, from Google AI Studio (aistudio.google.com, "Get API key"). Used only on the server. | Demo mode: canned replies, no AI. |
+| `SUPABASE_URL` | Your Supabase project URL (Supabase dashboard, Project Settings, API). | In-memory storage, wiped on restart. |
+| `SUPABASE_SERVICE_ROLE_KEY` | The `service_role` secret key from the same page. Server only; never share it or put it in the browser. | In-memory storage. |
+| `RETURN_AFTER_MINUTES` | Optional. How long she has to be away before he opens with a "welcome back" message about something he remembers. | 180 (3 hours). |
+
+Both Supabase values must be set to use the database. Before first use, open the Supabase SQL editor,
+paste the contents of `supabase/schema.sql`, and run it once. It creates the tables
+`users`, `matches`, `messages`, `facts`, `summaries` and `events`.
+
+## Deploying to Vercel
+
+1. Import the repository in Vercel and set **Root Directory** to `web`.
+2. Add the environment variables above in Project Settings, Environment Variables.
+3. Deploy. The characters are read from `data/characters.json` at the repository root
+   (if it is missing, two placeholder characters from `web/data/characters.sample.json` are used).
+
+## Where things live
+
+- Characters: `../data/characters.json`. Photos: `public/characters/<id>.jpg` (a soft gradient with his initial is shown until a photo exists).
+- Model names: `lib/config.ts` (one place to change them).
+- How he is told to behave (content rules, safety, memory): `lib/prompt.ts`.
+- Storage: `lib/storage/` (in-memory and Supabase versions of the same interface).
+- AI: `lib/model/` (Gemini and demo versions of the same interface).
+- Analytics events logged to the `events` table: `gate_passed`, `swipe`, `match`, `message_sent`,
+  `session_start`, `memory_opened`, plus `fact_deleted`.
