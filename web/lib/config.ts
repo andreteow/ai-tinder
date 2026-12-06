@@ -1,9 +1,11 @@
 // Single place for model ids and tunables. Swap models here.
 export const MODELS = {
-  /** Writes his replies. Latest Sonnet-tier. */
-  reply: "claude-sonnet-5-5",
-  /** Background fact extraction and summary updates. Latest Haiku-tier. */
-  memory: "claude-haiku-5-5",
+  /** Writes his replies. */
+  reply: "gemini-4-hydrogen",
+  /** Background fact extraction. */
+  extraction: "gemini-4-hydrogen",
+  /** Rolling relationship summary. */
+  summary: "gemini-4-hydrogen",
 } as const;
 
 /** How many recent messages go into every reply prompt. */
@@ -18,8 +20,9 @@ export function returnAfterMinutes(): number {
   return Number.isFinite(raw) && raw > 0 ? raw : 180;
 }
 
-export function hasClaude(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+/** Real model calls only when GEMINI_API_KEY is set; otherwise demo (mock) mode. */
+export function hasGemini(): boolean {
+  return Boolean(process.env.GEMINI_API_KEY);
 }
 
 export function hasSupabase(): boolean {
